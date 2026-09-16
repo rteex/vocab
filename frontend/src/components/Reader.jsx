@@ -22,7 +22,7 @@ function splitSentences(text) {
 // Split pasted plain text into paragraphs: prefer blank-line breaks (how most
 // browsers/apps preserve paragraph structure on copy), fall back to single
 // newlines if the source collapsed everything onto one blank-line-free block.
-function textToParagraphs(text) {
+export function textToParagraphs(text) {
   const normalized = text.replace(/\r\n/g, '\n').trim()
   let chunks = normalized.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
   if (chunks.length <= 1) {
@@ -31,7 +31,7 @@ function textToParagraphs(text) {
   return chunks
 }
 
-export default function Reader({ token, url, setUrl, article, setArticle, onWordSelected }) {
+export default function Reader({ token, url, setUrl, article, setArticle, addedWords, setAddedWords, onWordSelected }) {
   const [mode,      setMode]      = useState('url')  // 'url' | 'paste'
   const [inputUrl,  setInputUrl]  = useState(url || '')
   const [pasteText, setPasteText] = useState('')
@@ -51,6 +51,7 @@ export default function Reader({ token, url, setUrl, article, setArticle, onWord
       if (data.error) { setError(data.error); setLoading(false); return }
       setArticle(data)
       setUrl(target)
+      setAddedWords(new Set())
     } catch {
       setError('Connection error')
     }
@@ -66,6 +67,7 @@ export default function Reader({ token, url, setUrl, article, setArticle, onWord
     setError('')
     setUrl('')
     setArticle({ title: pasteTitle.trim(), siteName: '', lang: '', paragraphs })
+    setAddedWords(new Set())
   }
 
   function handleWordClick(paragraph, sentences, sentenceIdx, word) {
@@ -105,10 +107,11 @@ export default function Reader({ token, url, setUrl, article, setArticle, onWord
           offset += tok.length
           if (!isWordToken(tok)) return <span key={i}>{tok}</span>
           const sIdx = sentenceIndexAt(tokOffset)
+          const isAdded = addedWords && addedWords.has(tok.toLowerCase())
           return (
             <span
               key={i}
-              className={styles.word}
+              className={isAdded ? styles.wordAdded : styles.word}
               onClick={() => handleWordClick(paragraph, sentences, sIdx, tok)}
             >
               {tok}

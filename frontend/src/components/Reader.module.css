@@ -19,12 +19,12 @@
 .modeTab, .modeTabActive {
   border: none; border-radius: 6px 6px 0 0; padding: 7px 14px; font-size: 13px; cursor: pointer;
 }
-.modeTab { background: #0f1612; color: #556655; }
+.modeTab { background: #0f1612; color: #6c8f74; }
 .modeTab:hover { color: #7a9a80; }
 .modeTabActive { background: #1e3028; color: #a8d0b0; font-weight: 600; }
 
 .pasteForm { display: flex; flex-direction: column; gap: 8px; }
-.pasteHint { font-size: 12px; color: #556655; margin: 0 0 2px; line-height: 1.5; }
+.pasteHint { font-size: 12px; color: #6c8f74; margin: 0 0 2px; line-height: 1.5; }
 .pasteTextarea {
   background: #0f1612; border: 1px solid #2a3d2e; border-radius: 6px;
   color: #d0e0d0; font-size: 14px; line-height: 1.6; padding: 10px 12px; outline: none;
@@ -36,8 +36,8 @@
 
 .article { margin-top: 8px; }
 .articleTitle { font-size: 18px; color: #d0e0d0; margin: 0 0 2px; }
-.siteName { font-size: 12px; color: #556655; margin-bottom: 10px; }
-.hint { font-size: 12px; color: #3a6040; margin-bottom: 14px; }
+.siteName { font-size: 12px; color: #6c8f74; margin-bottom: 10px; }
+.hint { font-size: 12px; color: #63896a; margin-bottom: 14px; }
 
 .paragraph {
   font-size: 15px; line-height: 1.7; color: #b8ccbc; margin-bottom: 14px;
@@ -45,3 +45,10 @@
 
 .word { cursor: pointer; border-radius: 3px; }
 .word:hover { background: #1e3028; color: #a8d0b0; }
+
+.wordAdded {
+  cursor: pointer; border-radius: 3px; color: #a8d0b0;
+  text-decoration: underline; text-decoration-color: #6db88a;
+  text-decoration-thickness: 2px; text-underline-offset: 3px;
+}
+.wordAdded:hover { background: #1e3028; }

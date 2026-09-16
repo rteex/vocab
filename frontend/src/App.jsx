@@ -4,7 +4,7 @@ import Review   from './components/Review.jsx'
 import WordList from './components/WordList.jsx'
 import AddWord  from './components/AddWord.jsx'
 import Import   from './components/Import.jsx'
-import Reader   from './components/Reader.jsx'
+import Reader, { textToParagraphs } from './components/Reader.jsx'
 import Profile  from './components/Profile.jsx'
 import styles   from './App.module.css'
 
@@ -16,13 +16,34 @@ export default function App() {
   const [readerHandoff, setReaderHandoff] = useState(null)
   const [readerUrl,     setReaderUrl]     = useState('')
   const [readerArticle, setReaderArticle] = useState(null)
+  const [addedWords,    setAddedWords]    = useState(new Set())
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const text   = params.get('text') || params.get('title') || ''
-    const candidates = [text].filter(s => s.trim() && !s.trim().startsWith('http'))
-    if (candidates[0]) {
-      setSharedWord(candidates[0].trim())
+    const text  = (params.get('text')  || '').trim()
+    const title = (params.get('title') || '').trim()
+    const body  = text && !text.startsWith('http') ? text : ''
+
+    if (!body && !title) return
+
+    const wordCount = body.split(/\s+/).filter(Boolean).length
+    const isLongText = body && (wordCount > 12 || body.length > 100)
+
+    if (isLongText) {
+      const paragraphs = textToParagraphs(body)
+      if (paragraphs.length > 0) {
+        setReaderArticle({ title, siteName: '', lang: '', paragraphs })
+        setReaderUrl('')
+        setAddedWords(new Set())
+        setScreen('read')
+        window.history.replaceState({}, '', '/')
+        return
+      }
+    }
+
+    const candidate = body || title
+    if (candidate) {
+      setSharedWord(candidate)
       setScreen('add')
       window.history.replaceState({}, '', '/')
     }
@@ -89,7 +110,14 @@ export default function App() {
             initialWord={readerHandoff?.lexeme ?? sharedWord ?? ''}
             initialSample={readerHandoff?.sample ?? ''}
             initialLangId={readerHandoff?.langId ?? ''}
-            onAdded={() => { setSharedWord(null); setReaderHandoff(null); setScreen('list') }}
+            onAdded={() => {
+              const cameFromReader = readerHandoff !== null
+              if (cameFromReader && readerHandoff?.lexeme) {
+                setAddedWords(prev => new Set(prev).add(readerHandoff.lexeme.toLowerCase()))
+              }
+              setSharedWord(null); setReaderHandoff(null)
+              setScreen(cameFromReader ? 'read' : 'list')
+            }}
           />
         )}
         {screen === 'read'    && (
@@ -99,6 +127,8 @@ export default function App() {
             setUrl={setReaderUrl}
             article={readerArticle}
             setArticle={setReaderArticle}
+            addedWords={addedWords}
+            setAddedWords={setAddedWords}
             onWordSelected={handleWordSelected}
           />
         )}

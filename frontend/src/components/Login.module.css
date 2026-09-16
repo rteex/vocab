@@ -23,7 +23,7 @@
 }
 
 .sub {
-  color: #556655;
+  color: #6c8f74;
   font-size: 14px;
   margin-bottom: 28px;
 }
@@ -39,7 +39,7 @@
 .tabs button {
   background: none;
   border: none;
-  color: #556655;
+  color: #6c8f74;
   font-size: 14px;
   padding: 6px 14px;
   border-radius: 6px;
@@ -51,7 +51,7 @@
 .label {
   display: block;
   font-size: 12px;
-  color: #556655;
+  color: #6c8f74;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   margin-bottom: 6px;

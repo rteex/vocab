@@ -47,7 +47,8 @@ export default function WordList({ token }) {
       (w.transl  || '').toLowerCase().includes(q) ||
       (w.grammar || '').toLowerCase().includes(q) ||
       (w.note    || '').toLowerCase().includes(q) ||
-      (w.theme   || '').toLowerCase().includes(q)
+      (w.theme   || '').toLowerCase().includes(q) ||
+      (Array.isArray(w.hints) && w.hints.some(h => h.toLowerCase().includes(q)))
     )
   })
 
@@ -104,6 +105,7 @@ export default function WordList({ token }) {
                 <div className={styles.detail}>
                   {w.grammar      && <div className={styles.detailRow}><span className={styles.detailLabel}>grammar</span>{w.grammar}</div>}
                   {w.forms        && <div className={styles.detailRow}><span className={styles.detailLabel}>forms</span>{w.forms}</div>}
+                  {Array.isArray(w.hints) && w.hints.length > 0 && <div className={styles.detailRow}><span className={styles.detailLabel}>hints</span>{w.hints.join(' · ')}</div>}
                   {w.sample       && <div className={styles.detailRow}><span className={styles.detailLabel}>example</span><em>{w.sample}</em></div>}
                   {w.sampleTransl && <div className={styles.detailRow}><span className={styles.detailLabel}>transl</span><em>{w.sampleTransl}</em></div>}
                   {w.monoling     && <div className={styles.detailRow}><span className={styles.detailLabel}>def.</span>{w.monoling}</div>}

@@ -1,15 +1,23 @@
 import { useState, useEffect } from 'react'
 import styles from './Review.module.css'
 
+// Prompt-time hint ladder. Explicit `hints` win; otherwise fall back to the
+// example sentence, then the monolingual definition.
+function hintLadder(w) {
+  const explicit = Array.isArray(w.hints) ? w.hints.filter(h => h && h !== w.lexeme) : []
+  if (explicit.length) return explicit
+  return [w.sample, w.monoling].filter(Boolean)
+}
+
 export default function Review({ token }) {
-  const [queue,    setQueue]    = useState([])
-  const [index,    setIndex]    = useState(0)
-  const [hint,     setHint]     = useState(false)
-  const [revealed, setRevealed] = useState(false)
-  const [loading,  setLoading]  = useState(true)
-  const [done,     setDone]     = useState(false)
-  const [themes,   setThemes]   = useState([])
-  const [theme,    setTheme]    = useState('')
+  const [queue,     setQueue]     = useState([])
+  const [index,     setIndex]     = useState(0)
+  const [hintLevel, setHintLevel] = useState(0)
+  const [revealed,  setRevealed]  = useState(false)
+  const [loading,   setLoading]   = useState(true)
+  const [done,      setDone]      = useState(false)
+  const [themes,    setThemes]    = useState([])
+  const [theme,     setTheme]     = useState('')
 
   useEffect(() => { fetchThemes() }, [token])
   useEffect(() => { fetchReview() }, [token, theme])
@@ -29,7 +37,7 @@ export default function Review({ token }) {
       const res  = await fetch(`/api/${token}/review${params}`)
       const data = await res.json()
       setQueue(Array.isArray(data) ? data : [])
-      setIndex(0); setHint(false); setRevealed(false)
+      setIndex(0); setHintLevel(0); setRevealed(false)
       setDone(data.length === 0)
     } catch {}
     setLoading(false)
@@ -38,7 +46,7 @@ export default function Review({ token }) {
   function advance() {
     const next = index + 1
     if (next >= queue.length) setDone(true)
-    else { setIndex(next); setHint(false); setRevealed(false) }
+    else { setIndex(next); setHintLevel(0); setRevealed(false) }
   }
 
   async function rate(rating) {
@@ -47,7 +55,7 @@ export default function Review({ token }) {
       await fetch(`/api/${token}/words/${word._id}/review`, {
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ rating }),
+        body:    JSON.stringify({ rating, hintLevel }),
       })
     } catch {}
     if (rating === 'certain') advance()
@@ -90,7 +98,13 @@ export default function Review({ token }) {
   )
 
   const w = queue[index]
-  const refs = Array.isArray(w.refLexemes) ? w.refLexemes.filter(r => r.dictForm) : []
+  const refs   = Array.isArray(w.refLexemes) ? w.refLexemes.filter(r => r.dictForm) : []
+  const ladder = hintLadder(w)
+
+  // On reveal, explicit hints (readings etc.) are listed too, except strings
+  // already shown through the named sample / monoling fields.
+  const hasExplicit = Array.isArray(w.hints) && w.hints.length > 0
+  const revealHints = hasExplicit ? ladder.filter(h => h !== w.sample && h !== w.monoling) : []
 
   return (
     <div className={styles.wrap}>
@@ -101,21 +115,39 @@ export default function Review({ token }) {
         <div className={styles.lang}>{w.langId || '?'}{w.theme && <span className={styles.theme}> · {w.theme}</span>}</div>
         <div className={styles.word}>{w.lexeme}</div>
 
-        {!revealed && hint && w.sample && (
+        {!revealed && hintLevel > 0 && (
           <div className={styles.hintBlock}>
-            <div className={styles.example}>"{w.sample}"</div>
+            {ladder.slice(0, hintLevel).map((h, i) => (
+              <div key={i} className={styles.example}>{h}</div>
+            ))}
           </div>
         )}
 
         {revealed && (
           <>
-            <div className={styles.meaning}>{w.transl}</div>
-            {w.sampleTransl && (
+            {revealHints.length > 0 && (
               <div className={styles.hintBlock}>
-                {w.sample       && <div className={styles.example}>"{w.sample}"</div>}
-                <div className={styles.exampleTransl}>"{w.sampleTransl}"</div>
+                {revealHints.map((h, i) => <div key={i} className={styles.example}>{h}</div>)}
               </div>
             )}
+
+            <div className={styles.meaning}>{w.transl}</div>
+
+            {(w.sample || w.sampleTransl) && (
+              <div className={styles.hintBlock}>
+                {w.sample       && <div className={styles.example}>"{w.sample}"</div>}
+                {w.sampleTransl && <div className={styles.exampleTransl}>"{w.sampleTransl}"</div>}
+              </div>
+            )}
+
+            {(w.monoling || w.forms || w.note) && (
+              <div className={styles.hintBlock}>
+                {w.monoling && <div className={styles.example}>{w.monoling}</div>}
+                {w.forms    && <div className={styles.exampleTransl}>{w.forms}</div>}
+                {w.note     && <div className={styles.exampleTransl}>{w.note}</div>}
+              </div>
+            )}
+
             {refs.length > 0 && (
               <div className={styles.langs}>
                 {refs.map((r, i) => (
@@ -133,8 +165,10 @@ export default function Review({ token }) {
       {!revealed && (
         <>
           <div className={styles.hintRow}>
-            {w.sample && !hint && (
-              <button className={styles.hintBtn} onClick={() => setHint(true)}>hint</button>
+            {hintLevel < ladder.length && (
+              <button className={styles.hintBtn} onClick={() => setHintLevel(n => n + 1)}>
+                hint{ladder.length > 1 ? ` (${hintLevel + 1}/${ladder.length})` : ''}
+              </button>
             )}
           </div>
 

@@ -23,6 +23,7 @@ export default function AddWord({ token, user, onAdded, initialWord = '', initia
   const [theme,        setTheme]        = useState('')
   const [grammar,      setGrammar]      = useState('')
   const [forms,        setForms]        = useState('')
+  const [hintsText,    setHintsText]    = useState('')  // one hint per line, revealed in order
   const [refLexemes,   setRefLexemes]   = useState([])  // [{ langId, dictForm, isCognate }]
   const [sample,       setSample]       = useState(initialSample)
   const [sampleTransl, setSampleTransl] = useState('')
@@ -98,6 +99,7 @@ export default function AddWord({ token, user, onAdded, initialWord = '', initia
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({
           lexeme, transl, theme, langId, targetLang: user.nativeLang, grammar, forms,
+          hints: hintsText.split('\n').map(h => h.trim()).filter(Boolean),
           refLexemes: cleanRefs, sample, sampleTransl, monoling, note,
         }),
       })
@@ -105,7 +107,7 @@ export default function AddWord({ token, user, onAdded, initialWord = '', initia
       if (data.error) { setError(data.error); setSaving(false); return }
       setSaved(true)
       setTimeout(() => {
-        setLexeme(''); setTransl(''); setTheme(''); setGrammar(''); setForms(''); setRefLexemes([]);
+        setLexeme(''); setTransl(''); setTheme(''); setGrammar(''); setForms(''); setHintsText(''); setRefLexemes([]);
         setSample(''); setSampleTransl(''); setMonoling(''); setNote(''); setLangId('');
         setSaved(false); setAlternatives([])
         if (onAdded) onAdded()
@@ -157,6 +159,9 @@ export default function AddWord({ token, user, onAdded, initialWord = '', initia
 
       <label className={styles.label}>Forms</label>
       <input className={styles.input} value={forms} onChange={e => setForms(e.target.value)} placeholder="inflected forms…" />
+
+      <label className={styles.label}>Hints (one per line, revealed in order)</label>
+      <textarea className={styles.textarea} value={hintsText} onChange={e => setHintsText(e.target.value)} placeholder={'readings, romanization…\nleave empty to use example + definition'} rows={3} />
 
       <label className={styles.label}>Example sentence</label>
       <input className={styles.input} value={sample} onChange={e => setSample(e.target.value)} placeholder="example in study language…" />

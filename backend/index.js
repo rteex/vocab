@@ -33,6 +33,7 @@ const wordSchema = new mongoose.Schema({
   theme:        { type: String, default: '', index: true },
   grammar:      { type: String, default: '' },
   forms:        { type: String, default: '' },
+  hints:        { type: [String], default: [] },   // ordered prompt-time hint ladder
   refLexemes:   [{ _id: false, langId: String, dictForm: String, isCognate: Boolean }],
   sample:       { type: String, default: '' },
   sampleTransl: { type: String, default: '' },
@@ -43,6 +44,47 @@ const wordSchema = new mongoose.Schema({
   createdAt:    { type: Date,   default: Date.now },
 })
 const Word = mongoose.model('Word', wordSchema)
+
+// ── Entry normalisation ─────────────────────────────────────────────
+// Accepts both entry shapes and returns one canonical document shape:
+//   classic : { lexeme, transl, sample, sampleTransl, monoling, note, refLexemes, ... }
+//   hints   : { lexeme | lemma, transl, pos, hints: [...], theme }
+// - lemma → lexeme, pos → grammar
+// - no lexeme but a hints array → hints[0] is the lexeme, the rest are hints
+// - placeholder refLexemes ("—" etc.) are dropped
+const PLACEHOLDERS = new Set(['', '—', '–', '-', '?'])
+const str = v => (typeof v === 'string' ? v.trim() : '')
+
+function normalizeEntry(e, user, defaults = {}) {
+  if (!e || typeof e !== 'object') return null
+
+  let lexeme = str(e.lexeme) || str(e.lemma)
+  let hints  = Array.isArray(e.hints) ? e.hints.map(str).filter(Boolean) : []
+  if (!lexeme && hints.length) lexeme = hints.shift()
+  if (!lexeme) return null
+  hints = hints.filter((h, i) => h !== lexeme && hints.indexOf(h) === i)
+
+  const refLexemes = (Array.isArray(e.refLexemes) ? e.refLexemes : [])
+    .filter(r => r && typeof r === 'object')
+    .map(r => ({ langId: str(r.langId), dictForm: str(r.dictForm), isCognate: r.isCognate !== false }))
+    .filter(r => !PLACEHOLDERS.has(r.dictForm))
+
+  return {
+    lexeme,
+    hints,
+    transl:       str(e.transl),
+    theme:        str(e.theme),
+    langId:       (str(e.langId)     || defaults.langId     || '').toUpperCase(),
+    targetLang:   (str(e.targetLang) || defaults.targetLang || user.nativeLang).toUpperCase(),
+    grammar:      str(e.grammar) || str(e.pos),
+    forms:        str(e.forms),
+    refLexemes,
+    sample:       str(e.sample),
+    sampleTransl: str(e.sampleTransl),
+    monoling:     str(e.monoling),
+    note:         str(e.note),
+  }
+}
 
 async function requireToken(req, res, next) {
   const token = req.params.token || req.headers['x-vocab-token']
@@ -123,24 +165,10 @@ app.get('/api/:token/review', requireToken, async (req, res) => {
 })
 
 app.post('/api/:token/words', requireToken, async (req, res) => {
-  const { lexeme, transl, theme, langId, targetLang, grammar, forms, refLexemes, sample, sampleTransl, monoling, note } = req.body
-  if (!lexeme) return res.status(400).json({ error: 'lexeme required' })
+  const doc = normalizeEntry(req.body, req.user)
+  if (!doc) return res.status(400).json({ error: 'lexeme required' })
   try {
-    const w = await Word.create({
-      token:        req.token,
-      lexeme:       lexeme.trim(),
-      transl:       (transl       || '').trim(),
-      theme:        (theme        || '').trim(),
-      langId:    (langId    || '').toUpperCase(),
-      targetLang:   (targetLang   || req.user.nativeLang).toUpperCase(),
-      grammar:      (grammar      || '').trim(),
-      forms:        (forms        || '').trim(),
-      refLexemes:   refLexemes || [],
-      sample:       (sample       || '').trim(),
-      sampleTransl: (sampleTransl || '').trim(),
-      monoling:     (monoling     || '').trim(),
-      note:         (note         || '').trim(),
-    })
+    const w = await Word.create({ token: req.token, ...doc })
     res.json(w)
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -148,16 +176,17 @@ app.post('/api/:token/words', requireToken, async (req, res) => {
 })
 
 // Bulk import — must come before /:id routes
+// Accepts an array, or an object containing one (e.g. { "lexemes": [...] }).
+// Top-level langId / targetLang on such an object act as defaults for entries.
 app.post('/api/:token/words/import', requireToken, async (req, res) => {
-  let entries = req.body
-  if (!Array.isArray(entries)) {
-    if (entries && Array.isArray(entries.lexemes)) {
-      entries = entries.lexemes
-    } else if (entries && typeof entries === 'object') {
-      // Fall back to the first array-valued property, so exports shaped
-      // slightly differently (not using the "lexemes" key) still work.
-      entries = Object.values(entries).find(v => Array.isArray(v)) || null
-    }
+  let entries  = req.body
+  let defaults = {}
+  if (!Array.isArray(entries) && entries && typeof entries === 'object') {
+    defaults = { langId: str(entries.langId), targetLang: str(entries.targetLang) }
+    // Prefer the "lexemes" key; otherwise fall back to the first array-valued property.
+    entries = Array.isArray(entries.lexemes)
+      ? entries.lexemes
+      : (Object.values(entries).find(v => Array.isArray(v)) || null)
   }
   if (!Array.isArray(entries)) {
     return res.status(400).json({ error: 'expected a JSON array, or an object containing one (e.g. { "lexemes": [...] })' })
@@ -165,40 +194,31 @@ app.post('/api/:token/words/import', requireToken, async (req, res) => {
   let imported = 0, skipped = 0
   const errors = []
   for (const e of entries) {
-    if (!e.lexeme) { skipped++; errors.push(`missing lexeme: ${JSON.stringify(e).substring(0, 60)}`); continue }
+    const doc = normalizeEntry(e, req.user, defaults)
+    if (!doc) { skipped++; errors.push(`missing lexeme: ${JSON.stringify(e).substring(0, 60)}`); continue }
     try {
-      await Word.create({
-        token:        req.token,
-        lexeme:       e.lexeme.trim(),
-        transl:       (e.transl       || '').trim(),
-        theme:        (e.theme        || '').trim(),
-        langId:    (e.langId    || '').toUpperCase(),
-        targetLang:   (e.targetLang   || req.user.nativeLang).toUpperCase(),
-        grammar:      (e.grammar      || '').trim(),
-        forms:        (e.forms        || '').trim(),
-        refLexemes:   e.refLexemes || [],
-        sample:       (e.sample       || '').trim(),
-        sampleTransl: (e.sampleTransl || '').trim(),
-        monoling:     (e.monoling     || '').trim(),
-        note:         (e.note         || '').trim(),
-      })
+      await Word.create({ token: req.token, ...doc })
       imported++
     } catch (err) {
       skipped++
-      errors.push(`"${e.lexeme}": ${err.message}`)
+      errors.push(`"${doc.lexeme}": ${err.message}`)
     }
   }
   res.json({ imported, skipped, errors })
 })
 
+// Interval multiplier for a "certain" rating, indexed by number of hints used (last value applies to more).
+const CERTAIN_FACTORS = [2.5, 1.8, 1.2]
+
 app.patch('/api/:token/words/:id/review', requireToken, async (req, res) => {
   const { rating } = req.body
   if (!rating) return res.status(400).json({ error: 'rating required' })
+  const hintLevel = Math.max(0, Math.floor(Number(req.body.hintLevel) || 0))
   try {
     const word = await Word.findOne({ _id: req.params.id, token: req.token })
     if (!word) return res.status(404).json({ error: 'not found' })
     let interval = word.interval
-    if      (rating === 'certain')   interval = Math.min(Math.round(interval * 2.5), 180)
+    if      (rating === 'certain')   interval = Math.min(Math.round(interval * CERTAIN_FACTORS[Math.min(hintLevel, CERTAIN_FACTORS.length - 1)]), 180)
     else if (rating === 'uncertain') interval = Math.max(Math.round(interval * 0.8), 1)
     else                             interval = 1
     const nextReview = new Date()
@@ -213,10 +233,11 @@ app.patch('/api/:token/words/:id/review', requireToken, async (req, res) => {
 })
 
 app.patch('/api/:token/words/:id', requireToken, async (req, res) => {
-  const allowed = ['lexeme','transl','theme','langId','targetLang','grammar','forms','refLexemes','sample','sampleTransl','monoling','note']
+  const allowed = ['lexeme','transl','theme','langId','targetLang','grammar','forms','hints','refLexemes','sample','sampleTransl','monoling','note']
   try {
     const update = {}
     for (const k of allowed) { if (req.body[k] !== undefined) update[k] = req.body[k] }
+    if (update.hints !== undefined) update.hints = Array.isArray(update.hints) ? update.hints.map(str).filter(Boolean) : []
     const w = await Word.findOneAndUpdate({ _id: req.params.id, token: req.token }, update, { new: true })
     if (!w) return res.status(404).json({ error: 'not found' })
     res.json(w)

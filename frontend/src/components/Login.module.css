@@ -7,8 +7,8 @@
 }
 
 .card {
-  background: #141f18;
-  border: 1px solid #1e3028;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 40px 36px;
   width: 100%;
@@ -17,13 +17,13 @@
 
 .title {
   font-size: 32px;
-  color: #6db88a;
+  color: var(--accent);
   letter-spacing: 0.1em;
   margin-bottom: 6px;
 }
 
 .sub {
-  color: #6c8f74;
+  color: var(--text-muted);
   font-size: 14px;
   margin-bottom: 28px;
 }
@@ -32,26 +32,26 @@
   display: flex;
   gap: 4px;
   margin-bottom: 24px;
-  border-bottom: 1px solid #1e3028;
+  border-bottom: 1px solid var(--border);
   padding-bottom: 12px;
 }
 
 .tabs button {
   background: none;
   border: none;
-  color: #6c8f74;
+  color: var(--text-muted);
   font-size: 14px;
   padding: 6px 14px;
   border-radius: 6px;
   cursor: pointer;
 }
 
-.tabs button.active { background: #1e3028; color: #6db88a; font-weight: 600; }
+.tabs button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
 .label {
   display: block;
   font-size: 12px;
-  color: #6c8f74;
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   margin-bottom: 6px;
@@ -60,33 +60,33 @@
 
 .input, .select {
   width: 100%;
-  background: #0f1612;
-  border: 1px solid #2a3d2e;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
   border-radius: 6px;
-  color: #d0e0d0;
+  color: var(--text);
   font-size: 15px;
   padding: 10px 12px;
   outline: none;
 }
-.input:focus, .select:focus { border-color: #6db88a; }
+.input:focus, .select:focus { border-color: var(--accent); }
 
 .btn {
   width: 100%;
   margin-top: 24px;
-  background: #2a5c3a;
+  background: var(--accent);
   border: none;
   border-radius: 8px;
-  color: #c0e8c8;
+  color: #fff;
   font-size: 15px;
   font-weight: 600;
   padding: 12px;
   cursor: pointer;
 }
-.btn:hover:not(:disabled) { background: #336b44; }
+.btn:hover:not(:disabled) { background: var(--accent-bright); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 
 .error {
   margin-top: 14px;
-  color: #cc6666;
+  color: var(--bad-text);
   font-size: 13px;
 }

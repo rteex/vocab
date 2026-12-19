@@ -10,8 +10,8 @@
   gap: 12px;
   padding: 0 20px;
   height: 52px;
-  background: #141f18;
-  border-bottom: 1px solid #1e3028;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -20,7 +20,7 @@
 .logo {
   font-size: 18px;
   font-weight: 700;
-  color: #6db88a;
+  color: var(--accent);
   letter-spacing: 0.08em;
   margin-right: 12px;
 }
@@ -34,7 +34,7 @@
 .nav button {
   background: none;
   border: none;
-  color: #7a9a80;
+  color: var(--text-muted);
   font-size: 14px;
   padding: 6px 14px;
   border-radius: 6px;
@@ -42,24 +42,24 @@
   transition: background 0.15s;
 }
 
-.nav button:hover { background: #1e3028; color: #afd0b8; }
+.nav button:hover { background: var(--bg); color: var(--text); }
 
 .nav button.active {
-  background: #1e3028;
-  color: #6db88a;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 
 .logout {
   background: none;
   border: none;
-  color: #6c8f74;
+  color: var(--text-muted);
   font-size: 20px;
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 4px;
 }
-.logout:hover { color: #cc6666; }
+.logout:hover { color: var(--bad-text); }
 
 .main {
   flex: 1;

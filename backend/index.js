@@ -149,6 +149,18 @@ app.get('/api/:token/themes', requireToken, async (req, res) => {
   }
 })
 
+// Delete every word in a theme (the UI asks for confirmation first). Scoped to this user.
+app.delete('/api/:token/themes/:theme', requireToken, async (req, res) => {
+  const theme = req.params.theme
+  if (!theme || !theme.trim()) return res.status(400).json({ error: 'theme required' })
+  try {
+    const r = await Word.deleteMany({ token: req.token, theme })
+    res.json({ ok: true, deleted: r.deletedCount })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 app.get('/api/:token/review', requireToken, async (req, res) => {
   try {
     const filter = { token: req.token, nextReview: { $lte: new Date() } }

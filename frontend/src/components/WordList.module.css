@@ -59,3 +59,25 @@
 
 .center { text-align: center; padding: 60px 0; color: var(--text-muted); }
 .empty  { color: var(--text-muted); font-size: 14px; text-align: center; padding: 40px 0; }
+
+.dangerBtn {
+  align-self: flex-start; background: none; border: 1px solid var(--border); border-radius: 6px;
+  color: var(--bad-text); font-size: 12px; padding: 5px 12px; cursor: pointer;
+}
+.dangerBtn:hover { background: var(--bad-bg); border-color: var(--bad-text); }
+
+.confirmBar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  background: var(--bad-bg); border: 1px solid var(--bad-text); border-radius: 8px; padding: 10px 14px;
+}
+.confirmText { flex: 1; min-width: 200px; font-size: 13px; color: var(--bad-text); }
+.cancelBtn {
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text-muted); font-size: 13px; padding: 6px 14px; cursor: pointer;
+}
+.confirmDeleteBtn {
+  background: var(--bad-text); border: none; border-radius: 6px;
+  color: #fff; font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer;
+}
+.cancelBtn:disabled, .confirmDeleteBtn:disabled { opacity: 0.5; cursor: default; }
+.themeError { color: var(--bad-text); font-size: 13px; }

@@ -8,6 +8,9 @@ export default function WordList({ token }) {
   const [expanded, setExpanded] = useState(null)
   const [loading,  setLoading]  = useState(true)
   const [deleting, setDeleting] = useState(null)
+  const [confirming,    setConfirming]    = useState(false)  // "are you sure?" bar for deleting a theme
+  const [deletingTheme, setDeletingTheme] = useState(false)
+  const [themeError,    setThemeError]    = useState('')
 
   useEffect(() => { fetchWords() }, [token])
 
@@ -30,6 +33,23 @@ export default function WordList({ token }) {
     setDeleting(null)
   }
 
+  function selectTheme(t) {
+    setTheme(t); setConfirming(false); setThemeError('')
+  }
+
+  async function deleteTheme() {
+    setDeletingTheme(true); setThemeError('')
+    try {
+      const res = await fetch(`/api/${token}/themes/${encodeURIComponent(theme)}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error()
+      setWords(ws => ws.filter(w => w.theme !== theme))
+      setExpanded(null); setTheme(''); setConfirming(false)
+    } catch {
+      setThemeError("Couldn't delete the theme. Try again.")
+    }
+    setDeletingTheme(false)
+  }
+
   function dueLabel(nextReview) {
     const days = Math.round((new Date(nextReview) - new Date()) / 86400000)
     if (days <= 0) return { text: 'due now',  cls: styles.dueNow  }
@@ -38,6 +58,7 @@ export default function WordList({ token }) {
   }
 
   const themes = [...new Set(words.map(w => w.theme).filter(Boolean))].sort()
+  const themeCount = theme ? words.filter(w => w.theme === theme).length : 0
 
   const filtered = words.filter(w => {
     if (theme && w.theme !== theme) return false
@@ -68,12 +89,29 @@ export default function WordList({ token }) {
 
       {themes.length > 0 && (
         <div className={styles.themeRow}>
-          <button className={theme === '' ? styles.themeChipActive : styles.themeChip} onClick={() => setTheme('')}>all</button>
+          <button className={theme === '' ? styles.themeChipActive : styles.themeChip} onClick={() => selectTheme('')}>all</button>
           {themes.map(t => (
-            <button key={t} className={theme === t ? styles.themeChipActive : styles.themeChip} onClick={() => setTheme(t)}>{t}</button>
+            <button key={t} className={theme === t ? styles.themeChipActive : styles.themeChip} onClick={() => selectTheme(t)}>{t}</button>
           ))}
         </div>
       )}
+
+      {theme && !confirming && (
+        <button className={styles.dangerBtn} onClick={() => setConfirming(true)}>Delete theme “{theme}”</button>
+      )}
+
+      {theme && confirming && (
+        <div className={styles.confirmBar}>
+          <span className={styles.confirmText}>
+            Delete all {themeCount} {themeCount === 1 ? 'word' : 'words'} in “{theme}”? This can’t be undone.
+          </span>
+          <button className={styles.cancelBtn} onClick={() => setConfirming(false)} disabled={deletingTheme}>Cancel</button>
+          <button className={styles.confirmDeleteBtn} onClick={deleteTheme} disabled={deletingTheme}>
+            {deletingTheme ? 'Deleting…' : 'Yes, delete'}
+          </button>
+        </div>
+      )}
+      {themeError && <p className={styles.themeError}>{themeError}</p>}
 
       {filtered.length === 0 && (
         <p className={styles.empty}>{search || theme ? 'No matches.' : 'No words yet — add some!'}</p>
